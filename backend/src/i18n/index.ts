@@ -36,6 +36,12 @@ export function formatMessage(locale: Locale, key: string, values: Record<string
   return String(new IntlMessageFormat(message, locale).format(values));
 }
 
+/** Raw catalogue text with English fallback, for values that are not ICU
+ * messages (for example notification HTML markup, where `<` is not a tag). */
+export function rawMessage(locale: Locale, key: string): string {
+  return catalogs[locale][key] ?? catalogs.en[key] ?? key;
+}
+
 export function localizedErrorMessage(locale: Locale, code: string | undefined, fallback: string): string {
   return code && catalogs.en[`errors.${code}`] ? formatMessage(locale, `errors.${code}`) : fallback;
 }
