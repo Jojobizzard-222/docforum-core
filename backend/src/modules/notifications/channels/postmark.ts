@@ -3,14 +3,17 @@ import { templateFor } from '../templates';
 import type { NotificationChannelAdapter, NotificationDispatch } from '../services';
 import * as notificationsRepo from '../repositories';
 
-export function createPostmarkAdapter(resolveEmail: (userId: string) => Promise<string | null>): NotificationChannelAdapter {
+export function createPostmarkAdapter(
+  resolveEmail: (userId: string) => Promise<string | null>,
+  resolveLocale: (userId: string) => Promise<string | null>,
+): NotificationChannelAdapter {
   return {
     channel: 'email',
     async send(notification: NotificationDispatch) {
       if (!config.notifications.email.enabled || !config.notifications.email.postmarkToken) return;
       const to = await resolveEmail(notification.userId);
       if (!to) return;
-      const template = templateFor(notification.type);
+      const template = templateFor(notification.type, await resolveLocale(notification.userId));
       const response = await fetch('https://api.postmarkapp.com/email', {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Postmark-Server-Token': config.notifications.email.postmarkToken },

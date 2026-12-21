@@ -4,7 +4,10 @@ import { templateFor } from '../templates';
 import type { NotificationChannelAdapter, NotificationDispatch } from '../services';
 import * as notificationsRepo from '../repositories';
 
-export function createTwilioAdapter(resolvePhone: (userId: string) => Promise<string | null>): NotificationChannelAdapter {
+export function createTwilioAdapter(
+  resolvePhone: (userId: string) => Promise<string | null>,
+  resolveLocale: (userId: string) => Promise<string | null>,
+): NotificationChannelAdapter {
   return {
     channel: 'sms',
     async send(notification: NotificationDispatch) {
@@ -13,7 +16,8 @@ export function createTwilioAdapter(resolvePhone: (userId: string) => Promise<st
       const to = await resolvePhone(notification.userId);
       if (!to) return;
       if (!(await notificationsRepo.hasSmsConsent(to)) || (await notificationsRepo.smsSentToday(to)) >= sms.dailyCap) return;
-      const body = new URLSearchParams({ To: normalizedPhone(to), From: sms.from, Body: templateFor(notification.type).text });
+      const template = templateFor(notification.type, await resolveLocale(notification.userId));
+      const body = new URLSearchParams({ To: normalizedPhone(to), From: sms.from, Body: template.text });
       const auth = Buffer.from(`${sms.accountSid}:${sms.authToken}`).toString('base64');
       const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sms.accountSid}/Messages.json`, { method: 'POST', headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body });
       if (!response.ok) throw new Error(`Twilio returned ${response.status}`);
